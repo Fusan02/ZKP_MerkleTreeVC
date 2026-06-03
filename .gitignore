@@ -1,0 +1,18 @@
+# 生成物
+output/
+circuits/build
+
+# Node.js
+node_modules/
+
+# macOS
+.DS_Store
+
+# エディタ
+.vscode/
+
+# ZKP回路用の鍵ディレクトリ
+setup/keys
+
+# テスト用
+script/
