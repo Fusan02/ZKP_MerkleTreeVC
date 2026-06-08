@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
  * 指定した属性だけを開示する Presentation を作成する関数.
  * 
  * 発行済み VC から credentialSubject を読み込み、MerkelTree を再構築する.
- * discloseKey で指定された属性に対応する MerkleProof を生成し、
+ * discloseKey で指定された属性に対応する ZKP Proof を生成し、
  * 検証に必要な情報を presentation.json として保存する.
  * 
  * @param {string} discloseKey - 開示する属性名
@@ -38,15 +38,15 @@ const __dirname = path.dirname(__filename);
  * @throws {Error} 指定した属性が見つからない場合
  */
 export async function createPresentation(discloseKey, options = {}) {
-    const vcPath = options.vc ?? path.resolve(__dirname, "../../../output/holder/issued-vc.json");
+    const vcPath = options.vc ?? path.resolve(__dirname, "../../demo/poseidon/output/holder/issued-vc.json");
 
     const baseDir = options.outputDir;
     const outputPath_Holder = baseDir 
         ? path.join(baseDir, "holder/presentation.json") 
-        : path.resolve(__dirname, "../../../output/holder/presentation.json");
+        : path.resolve(__dirname, "../../demo/poseidon/output/holder/presentation.json");
     const outputPath_Verifier = baseDir
         ? path.join(baseDir, "verifier/presentation.json") 
-        : path.resolve(__dirname, "../../../output/verifier/presentation.json");
+        : path.resolve(__dirname, "../../demo/poseidon/output/verifier/presentation.json");
 
     const raw = fs.readFileSync(vcPath, "utf-8");
     const issuedVc = JSON.parse(raw);
@@ -59,8 +59,6 @@ export async function createPresentation(discloseKey, options = {}) {
         salt,
         poseidonHash,
     }));
-
-    const leafHashes = leaves.map((item) => item.poseidonHash);
 
     const targetIndex = leaves.findIndex((item) => item.key === discloseKey);
     if (targetIndex === -1) {
@@ -99,9 +97,8 @@ export async function createPresentation(discloseKey, options = {}) {
         disclosedClaim: {
             key: targetClaim.key,
             value: targetClaim.value,
-            poseidonHash: targetClaim.poseidonHash,
         },
-        merkleProof: proof,
+        proof: proof,
         publicInput: publicInput,
         // merkleRoot: issuedVc.merkleRoot, (merkleRoot削除)
         // signatureOnRoot: issuedVc.signatureOnRoot, (merkleRootへの署名値削除)

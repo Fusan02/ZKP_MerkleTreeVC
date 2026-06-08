@@ -2,9 +2,9 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
-import { sortClaims } from "../utils/serialize.js";
-import { hashLeaf } from "../utils/hash.js";
-import { buildMerkleTree, getMerkleProof } from "../utils/merkle.js";
+import { sortClaims } from "../../utils/serialize.js";
+import { hashLeaf } from "../../utils/hash.js";
+import { buildMerkleTree, getMerkleProof } from "../../utils/merkle.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,42 +32,49 @@ const __dirname = path.dirname(__filename);
  * }} 作成された Presentation
  * @throws {Error} 指定した属性が見つからない場合
  */
-export function createPresentation(discloseKey) {
-    const vcPath = path.resolve(__dirname, "../../output/holder/issued-vc.json");
-    const outputPath_Holder = path.resolve(__dirname, "../../output/holder/presentation.json");
-    const outputPath_Verifier = path.resolve(__dirname, "../../output/verifier/presentation.json");
+export function createPresentation(discloseKey, options = {}) {
+    const vcPath = options.vc ?? path.resolve(__dirname, "../../demo/merkleOnly/output/holder/issued-vc.json");
+
+    const baseDir = options.outputDir;
+    const outputPath_Holder = baseDir
+        ? path.join(baseDir, "holder/presentation.json")
+        : path.resolve(__dirname, "../../demo/merkleOnly/output/holder/presentation.json");
+    const outputPath_Verifier = baseDir
+        ? path.join(baseDir, "verifier/presentation.json") 
+        : path.resolve(__dirname, "../../demo/merkleOnly/output/verifier/presentation.json");
 
     const raw = fs.readFileSync(vcPath, "utf-8");
     const issuedVc = JSON.parse(raw);
 
     const sortedClaims = sortClaims(issuedVc.credentialSubject);
-    const leaves = sortedClaims.map(([key, { value, salt }]) => ({
+
+    const leaves = sortedClaims.map(([key, { value, salt, leafHash }]) => ({
         key,
         value,
         salt,
-        leafHash: hashLeaf(key, value, salt)
+        leafHash,
     }));
 
     const leafHashes = leaves.map((item) => item.leafHash);
     const merkleTree = buildMerkleTree(leafHashes);
 
     const targetIndex = leaves.findIndex((item) => item.key === discloseKey);
-
     if (targetIndex === -1) {
         throw new Error(`Claim "${discloseKey}" not found.`);
     }
 
     const targetClaim = leaves[targetIndex];
-    const proof = getMerkleProof(merkleTree.levels, targetIndex);
+    const merkleProof = getMerkleProof(merkleTree.levels, targetIndex);
 
     const presentation = {
         issuer: issuedVc.issuer,
         disclosedClaim: {
             key: targetClaim.key,
             value: targetClaim.value,
-            salt: targetClaim.salt
+            salt: targetClaim.salt,
+            leafHash: targetClaim.leafHash
         },
-        merkleProof: proof,
+        merkleProof: merkleProof,
         merkleRoot: issuedVc.merkleRoot,
         signatureOnRoot: issuedVc.signatureOnRoot,
         issuerPublicKey: issuedVc.issuerPublicKey,

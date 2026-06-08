@@ -12,8 +12,8 @@ const __dirname = path.dirname(__filename);
 /**
  * Presentation を検証する.
  * 
- * presentation.json から "開示属性・MerkleProof・MerkleRoot・署名情報" を読み込み、
- * 開示属性が MerkleRoot に含まれるか、また MerkleRoot の署名が正しいかを検証する.
+ * presentation.json から "開示属性・proof" を読み込み、
+ * circom のゼロ知識回路の内容がちゃんと証明されているかを検証する.
  * 検証結果は output/verify-result.json に保存される.
  * 
  * @returns {{
@@ -25,12 +25,12 @@ const __dirname = path.dirname(__filename);
  * }} 検証結果
  */
 export async function verifyPresentation(options = {}) {
-    const presentationPath = options.presentation ?? path.resolve(__dirname, "../../../output/verifier/presentation.json");
+    const presentationPath = options.presentation ?? path.resolve(__dirname, "../../demo/poseidon/output/verifier/presentation.json");
 
     const baseDir = options.outputDir;
     const outputPath = baseDir
         ? path.join(baseDir, "verifier/verify-result.json")
-        : path.resolve(__dirname, "../../../output/verifier/verify-result.json");
+        : path.resolve(__dirname, "../../demo/poseidon/output/verifier/verify-result.json");
     const verificationKeyPath = path.resolve(__dirname, "../../../setup/keys/poseidon/verification_key.json")
 
     const raw = fs.readFileSync(presentationPath, "utf-8");
@@ -51,7 +51,7 @@ export async function verifyPresentation(options = {}) {
     }
 
     const zkValid = await verifyZKProof(
-        presentation.merkleProof,
+        presentation.proof,
         publicInputArray,
         verificationKeyPath
     );

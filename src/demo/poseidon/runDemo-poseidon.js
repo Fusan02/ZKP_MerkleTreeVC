@@ -1,13 +1,20 @@
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 import { issueCredential } from "../../issuer/poseidon/issueCredential-poseidon.js";
 import { createPresentation } from "../../holder/poseidon/createPresentation-poseidon.js";
 import { verifyPresentation } from "../../verifier/poseidon/verifyPresentation-poseidon.js";
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// output ディレクトリが存在しなければ作成
+const outputBase = path.resolve(__dirname, "output");
+for (const dir of ["data", "issuer", "holder", "verifier"]) {
+    fs.mkdirSync(path.join(outputBase, dir), { recursive: true });
+}
+
 /**
- * Merkle Tree 型 VC の一連の処理を実行するでも関数.
- *
- * 1. Issuer が Credential を発行する.
- * 2. Holder が指定属性だけを開示する Presentation を作成する.
- * 3. Verifier が Presentation を検証する.
+ * Merkle Tree + ZKP 型 VC の一連の処理を実行する Demo 関数.
  *
  * createPresentation の引数に開示属性を指定する.
  *

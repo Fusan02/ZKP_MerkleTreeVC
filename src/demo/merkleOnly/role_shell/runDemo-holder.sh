@@ -1,0 +1,6 @@
+echo "Generate the presentation of the selected attribute"
+node ../runDemo.js \
+    --role holder \
+    --vc ../output/holder/issued-vc.json \
+    --disclose "studentId" \
+    --outputDir ../output

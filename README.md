@@ -38,6 +38,12 @@ Merkle Tree を用いた選択的開示対応の Verifiable Credential (VC) シ�
 
 ---
 
+## パッケージのインストール
+
+```bash
+npm install
+```
+
 ## Circom回路のコンパイル & Setup
 
 ゼロ知識証明回路のコンパイルとセットアップを最初に行い、ゼロ知識証明の準備をする.
@@ -54,7 +60,16 @@ Merkle Tree を用いた選択的開示対応の Verifiable Credential (VC) シ�
 
 ```bash
 cd src/demo/poseidon
-./runDemo.sh
+```
+
+#### Step 0：発行者（Issuer） の鍵生成
+
+発行者は１つの主体を前提としている。Root署名や信頼元の情報として発行者の鍵ペアを生成する。
+
+```bash
+cd setup
+./generatekey.sh
+cd ../
 ```
 
 #### Step 1：発行者（Issuer）
@@ -62,7 +77,7 @@ cd src/demo/poseidon
 ```bash
 node runDemo-poseidon.js \
   --role issuer \
-  --credential sample-credential.json \
+  --credential ../../../data/sample-credential.json \
   --outputDir output
 ```
 
@@ -87,15 +102,61 @@ node runDemo-poseidon.js \
 
 > 各ロールは独立して実行できる。ただし Step 1 → 2 → 3 の順に実行すること。
 
+#### roleに何も指定しない場合
+
+disclose key が studentId として全フローが実行される.
+
 ---
 
 ### 従来方式の MerkleTree 検証フロー MerkleProof, MerkleRoot など補助情報を全て渡した検証DEMO
 
+各ロールを個別に実行する。スクリプトは `src/demo/merkleOnly` に置かれているため、先にそのディレクトリへ移動する。
+
 ```bash
-node src/demo/runDemo.js
+cd src/demo/merkleOnly
 ```
 
-デモでは Step 1（発行）→ Step 2（Presentation 作成）→ Step 3（検証）の順に実行される。
+#### Step 0：発行者（Issuer） の鍵生成
+
+```bash
+cd setup
+./generatekey.sh
+cd ../
+```
+
+#### Step 1：発行者（Issuer）
+
+```bash
+node runDemo.js \
+  --role issuer \
+  --credential ../../../data/sample-credential.json \
+  --outputDir output
+```
+
+#### Step 2：所持者（Holder）
+
+```bash
+node runDemo.js \
+  --role holder \
+  --vc output/holder/issued-vc.json \
+  --disclose studentId \
+  --outputDir output
+```
+
+#### Step 3：検証者（Verifier）
+
+```bash
+node runDemo.js \
+  --role verifier \
+  --presentation output/verifier/presentation.json \
+  --outputDir output
+```
+
+> 各ロールは独立して実行できる。ただし Step 1 → 2 → 3 の順に実行すること。
+
+#### roleに何も指定しない場合
+
+disclose key が studentId として全フローが実行される.
 
 ---
 

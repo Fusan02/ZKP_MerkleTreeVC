@@ -47,4 +47,4 @@ template ProofPresentaion(depth) {
     sig.issuerPubKeyY <== issuerPubKeyY;
 }
 
-component main {public [key, value, issuerPubKeyX, issuerPubKeyY]} = ProofPresentaion(2);
+component main {public [key, value, issuerPubKeyX, issuerPubKeyY]} = ProofPresentaion(3);

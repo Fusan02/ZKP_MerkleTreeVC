@@ -1,6 +1,7 @@
 # 生成物
 output/
 circuits/build
+keys/
 
 # Node.js
 node_modules/

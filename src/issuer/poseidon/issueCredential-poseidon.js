@@ -15,11 +15,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 /**
- * サンプルの credential から MerkleTree 型 VC を発行する.
+ * MerkleTree 型 VC を発行する.
  * 
  * credentialSubject の各属性をソートして葉ノードに変換し、
  * MerkleTree を構築した後、Issuer の秘密鍵で MerkleRoot に署名する.
- * 発行した VC と Issuer の鍵ペアは output ディレクトリに保存される.
+ * 発行した VC は output ディレクトリに保存される.
  * 
  * 検証側が issuerPublicKey を事前に知っていることとして、
  * 発行者の信頼は issuerPublickKey によるものとする.
@@ -52,21 +52,31 @@ export async function issueCredential(options = {}) {
     const baseDir = options.outputDir;
     const outputPath_Data = baseDir 
         ? path.join(baseDir, "data/addSaltCredentail.json") 
-        : path.resolve(__dirname, "../../../output/data/addSaltCredentail.json");
+        : path.resolve(__dirname, "../../demo/poseidon/output/data/addSaltCredentail.json");
     const outputPath_Issuer = baseDir 
         ? path.join(baseDir, "issuer/issued-vc.json") 
-        : path.resolve(__dirname, "../../../output/issuer/issued-vc.json");
+        : path.resolve(__dirname, "../../demo/poseidon/output/issuer/issued-vc.json");
     const outputPath_Holder = baseDir 
         ? path.join(baseDir, "holder/issued-vc.json") 
-        : path.resolve(__dirname, "../../../output/holder/issued-vc.json");
-    const keyPath = baseDir 
-        ? path.join(baseDir, "issuer/issuer-keypair.json") 
-        : path.resolve(__dirname, "../../../output/issuer/issuer-keypair.json");    
+        : path.resolve(__dirname, "../../demo/poseidon/output/holder/issued-vc.json");
+    const outputPath_holderKeyPair = baseDir 
+        ? path.join(baseDir, "holder/holderKeyPair.json") 
+        : path.resolve(__dirname, "../../demo/poseidon/output/holder/holderKeyPair.json");
+    const issuerKeyPath = baseDir
+        ? path.join(baseDir, "../setup/keys/issuerKey.json")
+        : path.resolve(__dirname, "../../demo/poseidon/setup/keys/issuerKey.json");
 
-    const raw = fs.readFileSync(credentialPath, "utf-8");
-    const credential = JSON.parse(raw);
+    const raw_credential = fs.readFileSync(credentialPath, "utf-8");
+    const credential = JSON.parse(raw_credential);
+
+    // 保持者鍵ペアを生成
+    const { publicKey: publicKey_holder, privateKey: privateKey_holder } = await generateKeyPair();
+    // データに保持者公開鍵を埋め込む
+    credential.credentialSubject.publicKey = publicKey_holder;
+
+    // salt をデータに加える
     const addSaltCredential = addSalt(credential);
-
+    // データの順番を固定する
     const sortedClaims = sortClaims(addSaltCredential.credentialSubject);
 
     const leaves = await Promise.all(
@@ -74,7 +84,7 @@ export async function issueCredential(options = {}) {
             key,
             value,
             salt,
-            leafHash: await hashLeaf(key, value, salt)
+            leafHash: await hashLeaf(key, typeof value === "object" ? JSON.stringify(value) : value, salt)
         }))
     );
 
@@ -84,7 +94,7 @@ export async function issueCredential(options = {}) {
             {
                 value,
                 salt,
-                poseidonHash: await hashLeaf(key, value, salt)
+                poseidonHash: await hashLeaf(key, typeof value === "object" ? JSON.stringify(value) : value, salt)
             }
         ])
     );
@@ -94,17 +104,18 @@ export async function issueCredential(options = {}) {
     const merkleTree = await buildPoseidonMerkleTree(leafHashes);
     const treeDepth = Math.ceil(Math.log2(leafHashes.length))
 
-    // 発行者の秘密鍵・公開鍵
-    const { publicKey, privateKey } = await generateKeyPair();
+    // 発行者の秘密鍵・公開鍵を読み込む
+    const raw_issuerKey = fs.readFileSync(issuerKeyPath, "utf-8");
+    const issuerKey = JSON.parse(raw_issuerKey);
     // 発行者の秘密鍵で root に署名
-    const signatureOnRoot = await signMessage(merkleTree.root, privateKey);
+    const signatureOnRoot = await signMessage(merkleTree.root, issuerKey.privateKey);
 
     const issuedVc = {
-        issuer: publicKey,
+        issuer: issuerKey.publicKey,
         credentialSubject: credentialSubject,
         merkleRoot: merkleTree.root,
         signatureOnRoot,
-        issuerPublicKey: publicKey,
+        issuerPublicKey: issuerKey.publicKey,
         metadata: {
             hashAlgorithm: "poseidon",
             leafEncoding: "poseidon(key:value:salt)",
@@ -131,12 +142,12 @@ export async function issueCredential(options = {}) {
     fs.writeFileSync(outputPath_Data, JSON.stringify(addSaltCredential, null, 2));
     fs.writeFileSync(outputPath_Issuer, JSON.stringify(issuedVc, null, 2));
     fs.writeFileSync(outputPath_Holder, JSON.stringify(issuedVc, null, 2));
-    fs.writeFileSync(keyPath, JSON.stringify({ publicKey, privateKey }, null, 2));
+    fs.writeFileSync(outputPath_holderKeyPair, JSON.stringify({ publicKey_holder, privateKey_holder }, null, 2));
 
     console.log("addSaltCredential saved to:", outputPath_Data);
     console.log("Issued VC saved to:", outputPath_Issuer);
     console.log("Issued VC saved to:", outputPath_Holder);
-    console.log("Isuuer keypair saved to", keyPath);
+    console.log("Isuuer keypair saved to", outputPath_holderKeyPair);
 
     return issuedVc;
 }

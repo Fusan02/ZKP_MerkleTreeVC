@@ -2,9 +2,9 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
-import { hashLeaf } from "../utils/hash.js";
-import { verifyMerkleProof } from "../utils/merkle.js";
-import { verifySignature } from "../utils/sign.js";
+import { hashLeaf } from "../../utils/hash.js";
+import { verifyMerkleProof } from "../../utils/merkle.js";
+import { verifySignature } from "../../utils/sign.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,9 +23,13 @@ const __dirname = path.dirname(__filename);
  *      verified: boolean
  * }} 検証結果
  */
-export function verifyPresentation() {
-    const presentationPath = path.resolve(__dirname, "../../output/verifier/presentation.json");
-    const outputPath = path.resolve(__dirname, "../../output/verifier/verify-result.json");
+export function verifyPresentation(options = {}) {
+    const presentationPath = options.presentation ?? path.resolve(__dirname, "../../demo/merkleOnly/output/verifier/presentation.json");
+
+    const baseDir = options.outputDir;
+    const outputPath = baseDir 
+        ? path.join(baseDir, "verifier/verify-result.json")
+        : path.resolve(__dirname, "../../demo/merkleOnly/output/verifier/verify-result.json");
 
     const raw = fs.readFileSync(presentationPath, "utf-8");
     const presentation = JSON.parse(raw);
@@ -35,9 +39,16 @@ export function verifyPresentation() {
         presentation.disclosedClaim.value,
         presentation.disclosedClaim.salt
     );
+    
+    const hashValid = () => {
+        if(leafHash === presentation.disclosedClaim.leafHash) {
+            return true;
+        }
+        return false;
+    };
 
     const merkleValid = verifyMerkleProof(
-        leafHash,
+        presentation.disclosedClaim.leafHash,
         presentation.merkleProof,
         presentation.merkleRoot
     );
@@ -50,9 +61,10 @@ export function verifyPresentation() {
 
     const result = {
         disclosedClaim: presentation.disclosedClaim,
+        hashValid: hashValid() ? true : false,
         merkleValid,
         signatureValid,
-        verified: merkleValid && signatureValid
+        verified: hashValid() && merkleValid && signatureValid
     };
 
     fs.writeFileSync(outputPath, JSON.stringify(result, null, 2));
