@@ -1,11 +1,9 @@
-# merkleTreeVC-with-zkp-2-merkleRoot
+# merkleTreeVC-with-zkp
 
 ## 概要
 
 Merkle Tree を用いた選択的開示対応の Verifiable Credential (VC) システム.  
 発行者・所持者・検証者の3者が次の役割を担う.
-
----
 
 ## 各主体の役割
 
@@ -35,6 +33,22 @@ Merkle Tree を用いた選択的開示対応の Verifiable Credential (VC) シ�
 1. 開示属性のハッシュ値と Merkle Proof から Merkle Root を再計算し、提示された Root と一致するか確認する（**Merkle Proof 検証**）
 2. Merkle Root に対する発行者の署名が正しいかを発行者公開鍵で確認する（**署名検証**）
 3. 両方の検証が通れば `verified: true` として結果を `output/verifier/verify-result.json` に保存する
+
+---
+
+## 保持者がZKPで検証者に証明する内容
+
+以下の3点をゼロ知識証明（Groth16）で同時に証明する。
+検証者が受け取る公開情報は `(key, value, issuerPubKeyX, issuerPubKeyY, challenge)` のみ。
+
+| 証明内容                                                                  | 対応回路          | 秘匿される情報                |
+| ------------------------------------------------------------------------- | ----------------- | ----------------------------- |
+| 開示属性 `(key, value)` が発行済み Merkle Tree の葉に含まれる             | `MerkleProof`     | MerkleRoot・MerkleProof・salt |
+| その Merkle Root が発行者の秘密鍵で署名されている                         | `IssuerSignature` | MerkleRoot・署名値            |
+| VCに組み込まれた公開鍵に対応する秘密鍵で challenge に署名できる（本人性） | `ChallengeVerify` | 保持者公開鍵 (Ax, Ay)         |
+
+> 保持者の公開鍵は Poseidon ハッシュ `Poseidon(Ax, Ay)` としてのみ VC に格納され、
+> Ax・Ay 自体は ZKP の秘密入力となるため検証者には開示されない。
 
 ---
 
@@ -69,7 +83,7 @@ cd src/demo/poseidon
 ```bash
 cd setup
 ./generatekey.sh
-cd ../
+cd ..
 ```
 
 #### Step 1：発行者（Issuer）
@@ -88,7 +102,8 @@ node runDemo-poseidon.js \
   --role holder \
   --vc output/holder/issued-vc.json \
   --disclose studentId \
-  --outputDir output
+  --outputDir output \
+  --challenge 1234
 ```
 
 #### Step 3：検証者（Verifier）
@@ -121,7 +136,7 @@ cd src/demo/merkleOnly
 ```bash
 cd setup
 ./generatekey.sh
-cd ../
+cd ..
 ```
 
 #### Step 1：発行者（Issuer）
@@ -140,7 +155,8 @@ node runDemo.js \
   --role holder \
   --vc output/holder/issued-vc.json \
   --disclose studentId \
-  --outputDir output
+  --outputDir output \
+  --challenge 1234
 ```
 
 #### Step 3：検証者（Verifier）
@@ -163,4 +179,4 @@ disclose key が studentId として全フローが実行される.
 ## 留意事項
 
 マークルツリーの作成では、葉の要素数は２の累乗のみ作成可能である。  
-circom 回路側でツリーの深さ（depth）と構造が固定されているため、葉数が2の累乗でなければ回路と一致しないという制約があるため。
+circom 回路側でツリーの深さ（depth）と構造が固定されており、葉数が2の累乗でなければ回路と一致しないという制約があるため。

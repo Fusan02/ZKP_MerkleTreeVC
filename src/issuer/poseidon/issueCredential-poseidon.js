@@ -63,7 +63,7 @@ export async function issueCredential(options = {}) {
         ? path.join(baseDir, "holder/holderKeyPair.json") 
         : path.resolve(__dirname, "../../demo/poseidon/output/holder/holderKeyPair.json");
 
-    const issuerKeyPath = options.keyPath ?? path.resolve(__dirname, "../../demo/poseidon/setup/keys/issuerKey.json");
+    const issuerKeyPath = options.issuerKeyPath ?? path.resolve(__dirname, "../../demo/poseidon/setup/keys/issuerKey.json");
 
     const raw_credential = fs.readFileSync(credentialPath, "utf-8");
     const credential = JSON.parse(raw_credential);

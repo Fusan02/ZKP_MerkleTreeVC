@@ -3,7 +3,7 @@ node runDemo-poseidon.js \
     --role issuer \
     --credential ../../../data/sample-credential.json \
     --outputDir output \
-    --keyPath setup/keys/issuerKey.json 
+    --issuerKeyPath setup/keys/issuerKey.json
 
 echo "Generate the presentation of the selected attribute"
 node runDemo-poseidon.js \
@@ -11,6 +11,7 @@ node runDemo-poseidon.js \
     --vc output/holder/issued-vc.json \
     --disclose "enrollmentDate" \
     --outputDir output \
+    --holderKeyPath output/holder/holderKeyPair.json \
     --challenge 1234
 
 echo "Verify the attribute presentation"

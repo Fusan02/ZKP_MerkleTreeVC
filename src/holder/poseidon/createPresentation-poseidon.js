@@ -42,10 +42,9 @@ export async function createPresentation(discloseKey, options = {}) {
 
     const challengeData = options.challenge ?? 1234;
 
+    const holderKeyPath = options.holderKeyPath ?? path.resolve(__dirname, "../../demo/poseidon/output/holder/holderKeyPair.json"); 
+
     const baseDir = options.outputDir;
-    const holderKeyPath = baseDir
-        ? path.join(baseDir, "holder/holderKeyPair.json") 
-        : path.resolve(__dirname, "../../demo/poseidon/output/holder/holderKeyPair.json"); 
     const outputPath_Holder = baseDir 
         ? path.join(baseDir, "holder/presentation.json") 
         : path.resolve(__dirname, "../../demo/poseidon/output/holder/presentation.json");
@@ -68,7 +67,7 @@ export async function createPresentation(discloseKey, options = {}) {
     // 保持者公開鍵の merkleProof を取得
     const pubKey_merkleProof = getPoseidonMerkleProof(issuedVc.merkleTreeInfo.levels, pubKeyClaim.index);
 
-    // 保持者公開鍵情報をjsonデータから読み込み
+    // 保持者の鍵情報をjsonデータから読み込み
     const holderKeyPair = JSON.parse(fs.readFileSync(holderKeyPath, "utf-8"));
 
     // challenge に秘密鍵で署名

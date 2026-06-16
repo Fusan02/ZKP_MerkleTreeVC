@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 
 import { sortClaims } from "../../utils/serialize.js";
 import { hashLeaf } from "../../utils/hash.js";
+import { signMessage } from "../../utils/sign.js";
 import { buildMerkleTree, getMerkleProof } from "../../utils/merkle.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -35,6 +36,10 @@ const __dirname = path.dirname(__filename);
 export function createPresentation(discloseKey, options = {}) {
     const vcPath = options.vc ?? path.resolve(__dirname, "../../demo/merkleOnly/output/holder/issued-vc.json");
 
+    const challengeData = String(options.challenge ?? 1234);
+
+    const holderKeyPath = options.holderKeyPath ?? path.resolve(__dirname, "../../demo/merkleOnly/output/holder/holderKeyPair.json"); 
+
     const baseDir = options.outputDir;
     const outputPath_Holder = baseDir
         ? path.join(baseDir, "holder/presentation.json")
@@ -46,25 +51,26 @@ export function createPresentation(discloseKey, options = {}) {
     const raw = fs.readFileSync(vcPath, "utf-8");
     const issuedVc = JSON.parse(raw);
 
-    const sortedClaims = sortClaims(issuedVc.credentialSubject);
-
-    const leaves = sortedClaims.map(([key, { value, salt, leafHash }]) => ({
-        key,
-        value,
-        salt,
-        leafHash,
-    }));
+    const leaves = issuedVc.merkleTreeInfo.sortedClaims;
 
     const leafHashes = leaves.map((item) => item.leafHash);
     const merkleTree = buildMerkleTree(leafHashes);
 
-    const targetIndex = leaves.findIndex((item) => item.key === discloseKey);
-    if (targetIndex === -1) {
-        throw new Error(`Claim "${discloseKey}" not found.`);
-    }
+    // 証明対象の属性情報を取得
+    const targetClaim = leaves.find((item) => item.key === discloseKey);
+    // 証明対象の merkleProof を取得
+    const merkleProof = getMerkleProof(merkleTree.levels, targetClaim.index);
+    
+    // 保持者公開鍵を取得
+    const pubKeyClaim = leaves.find((item) => item.key === "publicKey");
+    // 保持者公開鍵の merkleProof を取得
+    const pubKey_merkleProof = getMerkleProof(merkleTree.levels, pubKeyClaim.index);
 
-    const targetClaim = leaves[targetIndex];
-    const merkleProof = getMerkleProof(merkleTree.levels, targetIndex);
+    // 保持者の鍵情報をjsonデータから読み込み
+    const holderKeyPair = JSON.parse(fs.readFileSync(holderKeyPath, "utf-8"));
+
+    // challenge に秘密鍵で署名
+    const signatureOnChallenge = signMessage(challengeData, holderKeyPair.privateKey_holder);
 
     const presentation = {
         issuer: issuedVc.issuer,
@@ -75,9 +81,18 @@ export function createPresentation(discloseKey, options = {}) {
             leafHash: targetClaim.leafHash
         },
         merkleProof: merkleProof,
+        pubKey_merkleProof: pubKey_merkleProof,
         merkleRoot: issuedVc.merkleRoot,
         signatureOnRoot: issuedVc.signatureOnRoot,
         issuerPublicKey: issuedVc.issuerPublicKey,
+        challenge: challengeData,
+        signatureOnChallenge: signatureOnChallenge,
+        holderPublicKeyClaim: {
+            key: pubKeyClaim.key,
+            value: pubKeyClaim.value,
+            salt: pubKeyClaim.salt,
+            leafHash: pubKeyClaim.leafHash
+        },
         metadata: issuedVc.metadata
     };
 

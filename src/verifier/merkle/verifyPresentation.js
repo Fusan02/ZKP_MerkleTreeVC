@@ -34,6 +34,7 @@ export function verifyPresentation(options = {}) {
     const raw = fs.readFileSync(presentationPath, "utf-8");
     const presentation = JSON.parse(raw);
 
+    // 開示属性に関する証明
     const leafHash = hashLeaf(
         presentation.disclosedClaim.key,
         presentation.disclosedClaim.value,
@@ -59,12 +60,45 @@ export function verifyPresentation(options = {}) {
         presentation.issuerPublicKey
     );
 
+
+    // 保持者公開鍵 & challenge に関する証明
+    const pubKey_leafHash = hashLeaf(
+        presentation.holderPublicKeyClaim.key,
+        presentation.holderPublicKeyClaim.value,
+        presentation.holderPublicKeyClaim.salt
+    );
+    
+    const pubKey_hashValid = () => {
+        if(pubKey_leafHash === presentation.holderPublicKeyClaim.leafHash) {
+            return true;
+        }
+        return false;
+    };
+
+    const pubKey_merkleValid = verifyMerkleProof(
+        presentation.holderPublicKeyClaim.leafHash,
+        presentation.pubKey_merkleProof,
+        presentation.merkleRoot
+    )
+
+    const challengeSignatureValid = verifySignature(
+        presentation.challenge,
+        presentation.signatureOnChallenge,
+        presentation.holderPublicKeyClaim.value,
+    )
+
     const result = {
         disclosedClaim: presentation.disclosedClaim,
         hashValid: hashValid() ? true : false,
         merkleValid,
         signatureValid,
-        verified: hashValid() && merkleValid && signatureValid
+        attribute_verified: hashValid() && merkleValid && signatureValid,
+        holderPublicKeyClaim: presentation.holderPublicKeyClaim,
+        pubKey_hashValid: pubKey_hashValid() ? true : false,
+        pubKey_merkleValid,
+        challengeSignatureValid,
+        challenge_verified: pubKey_hashValid() && pubKey_merkleValid && challengeSignatureValid,
+        verified: hashValid() && merkleValid && signatureValid && pubKey_hashValid() && pubKey_merkleValid && challengeSignatureValid
     };
 
     fs.writeFileSync(outputPath, JSON.stringify(result, null, 2));

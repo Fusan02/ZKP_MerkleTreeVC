@@ -3,4 +3,4 @@ node ../runDemo-poseidon.js \
     --role issuer \
     --credential ../../../../data/sample-credential.json \
     --outputDir ../output \
-    --keyPath ../setup/keys/issuerKey.json
+    --issuerKeyPath ../setup/keys/issuerKey.json

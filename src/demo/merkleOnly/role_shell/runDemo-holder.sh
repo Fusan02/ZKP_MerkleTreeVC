@@ -3,4 +3,6 @@ node ../runDemo.js \
     --role holder \
     --vc ../output/holder/issued-vc.json \
     --disclose "studentId" \
-    --outputDir ../output
+    --outputDir ../output \
+    --holderKeyPath ../output/holder/holderKeyPair.json \
+    --challenge 1234

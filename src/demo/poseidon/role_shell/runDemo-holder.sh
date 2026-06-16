@@ -4,4 +4,5 @@ node ../runDemo-poseidon.js \
     --vc ../output/holder/issued-vc.json \
     --disclose "studentId" \
     --outputDir ../output \
+    --holderKeyPath ../output/holder/holderKeyPair.json \
     --challenge 1234

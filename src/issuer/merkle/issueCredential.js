@@ -50,9 +50,8 @@ export function issueCredential(options = {}) {
     const outputPath_holderKeyPair = baseDir 
         ? path.join(baseDir, "holder/holderKeyPair.json") 
         : path.resolve(__dirname, "../../demo/merkleOnly/output/holder/holderKeyPair.json");
-    const issuerKeyPath = baseDir
-        ? path.join(baseDir, "../setup/keys/issuerKey.json")
-        : path.resolve(__dirname, "../../demo/merkleOnly/setup/keys/issuerKey.json");
+
+    const issuerKeyPath = options.issuerKeyPath ?? path.resolve(__dirname, "../../demo/merkleOnly/setup/keys/issuerKey.json");
 
     const raw_credential = fs.readFileSync(credentialPath, "utf-8");
     const credential = JSON.parse(raw_credential);
