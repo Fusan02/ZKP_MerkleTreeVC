@@ -2,9 +2,9 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
-import { sortClaims } from "../../utils/serialize.js";
 import { generateZKProof, getPoseidonMerkleProof } from "../../utils/poseidon/merkle-poseidon.js";
 import { convert } from "../../utils/poseidon/hash-poseidon.js";
+import { signMessage } from "../../utils/poseidon/sign-posedion.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,7 +40,12 @@ const __dirname = path.dirname(__filename);
 export async function createPresentation(discloseKey, options = {}) {
     const vcPath = options.vc ?? path.resolve(__dirname, "../../demo/poseidon/output/holder/issued-vc.json");
 
+    const challengeData = options.challenge ?? 1234;
+
     const baseDir = options.outputDir;
+    const holderKeyPath = baseDir
+        ? path.join(baseDir, "holder/holderKeyPair.json") 
+        : path.resolve(__dirname, "../../demo/poseidon/output/holder/holderKeyPair.json"); 
     const outputPath_Holder = baseDir 
         ? path.join(baseDir, "holder/presentation.json") 
         : path.resolve(__dirname, "../../demo/poseidon/output/holder/presentation.json");
@@ -51,23 +56,23 @@ export async function createPresentation(discloseKey, options = {}) {
     const raw = fs.readFileSync(vcPath, "utf-8");
     const issuedVc = JSON.parse(raw);
 
-    const sortedClaims = sortClaims(issuedVc.credentialSubject);
+    const leaves = issuedVc.merkleTreeInfo.sortedClaims;
+    
+    // 証明対象の属性情報を取得
+    const targetClaim = leaves.find((item) => item.key === discloseKey);
+    // 証明対象属性の merkleProof を取得
+    const merkleProof = getPoseidonMerkleProof(issuedVc.merkleTreeInfo.levels, targetClaim.index);
 
-    const leaves = sortedClaims.map(([key, { value, salt, poseidonHash }]) => ({
-        key,
-        value,
-        salt,
-        poseidonHash,
-    }));
+    // 保持者公開鍵情報を取得
+    const pubKeyClaim = leaves.find((item) => item.key ==="publicKey");
+    // 保持者公開鍵の merkleProof を取得
+    const pubKey_merkleProof = getPoseidonMerkleProof(issuedVc.merkleTreeInfo.levels, pubKeyClaim.index);
 
-    const targetIndex = leaves.findIndex((item) => item.key === discloseKey);
-    if (targetIndex === -1) {
-        throw new Error(`Claim "${discloseKey}" not found.`);
-    }
+    // 保持者公開鍵情報をjsonデータから読み込み
+    const holderKeyPair = JSON.parse(fs.readFileSync(holderKeyPath, "utf-8"));
 
-    const targetClaim = leaves[targetIndex];
-
-    const merkleProof = getPoseidonMerkleProof(issuedVc.merkleTreeInfo.levels, targetIndex);
+    // challenge に秘密鍵で署名
+    const signatureOnChallenge = await signMessage(challengeData, holderKeyPair.privateKey_holder);
     
     const input = {
         key: convert(targetClaim.key),
@@ -75,12 +80,23 @@ export async function createPresentation(discloseKey, options = {}) {
         salt: convert(targetClaim.salt),
         merkleProof: merkleProof.proof.map(item => item.siblingHash),
         pathIndices: merkleProof.pathIndices.map(item => item.position),
-        merkleRoot: issuedVc.merkleRoot,
         issuerPubKeyX: issuedVc.issuerPublicKey.Ax,
         issuerPubKeyY: issuedVc.issuerPublicKey.Ay,
-        R8x: issuedVc.signatureOnRoot.R8.R8x,
-        R8y: issuedVc.signatureOnRoot.R8.R8y,
-        S: issuedVc.signatureOnRoot.S
+        element_R8x: issuedVc.signatureOnRoot.R8.R8x,
+        element_R8y: issuedVc.signatureOnRoot.R8.R8y,
+        element_S: issuedVc.signatureOnRoot.S,
+        challenge: challengeData,
+        holderPubKey_key: convert(pubKeyClaim.key),
+        holderPubKey_poseidon_value: pubKeyClaim.value,
+        holderPubKey_salt: convert(pubKeyClaim.salt),
+        holderPubKey_merkleProof : pubKey_merkleProof.proof.map(item => item.siblingHash),
+        holderPubKey_pathIndices : pubKey_merkleProof.pathIndices.map(item => item.position),
+        holderPubKeyX : holderKeyPair.publicKey_holder.Ax,
+        holderPubKeyY : holderKeyPair.publicKey_holder.Ay,
+        challenge_R8x : signatureOnChallenge.R8.R8x,
+        challenge_R8y : signatureOnChallenge.R8.R8y,
+        challenge_S : signatureOnChallenge.S,
+        merkleRoot: issuedVc.merkleRoot,
     }
 
     const { proof, publicSignals } = await generateZKProof(input);
@@ -90,6 +106,7 @@ export async function createPresentation(discloseKey, options = {}) {
         value_BigInt: publicSignals[1],
         issuerPubKeyX: publicSignals[2],
         issuerPubKeyY: publicSignals[3],
+        challenge: publicSignals[4],
     };
 
     const presentation = {

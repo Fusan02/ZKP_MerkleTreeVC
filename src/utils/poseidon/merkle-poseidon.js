@@ -53,14 +53,12 @@ export async function generateZKProof(input) {
     const { proof, publicSignals } = await snarkjs.groth16.fullProve(
         input,
         path.join(root, "circuits/build/circuit_js/circuit.wasm"),
-        path.join(root, "setup/keys/poseidon/circuit_final.zkey")
+        path.join(root, "setup/keys/circuit_final.zkey")
     );
     return { proof, publicSignals };
 }
 
-export async function verifyZKProof(proof, publicSignals, verificationKeyPath) {
-    const vKeyRaw = fs.readFileSync(verificationKeyPath, "utf-8");
-    const vKey = JSON.parse(vKeyRaw);
+export async function verifyZKProof(proof, publicSignals, vKey) {
     const isValid = await snarkjs.groth16.verify(vKey, publicSignals, proof);
     return isValid;
 }

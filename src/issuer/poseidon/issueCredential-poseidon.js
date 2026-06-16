@@ -3,7 +3,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 import { sortClaims } from "../../utils/serialize.js";
-import { hashLeaf } from "../../utils/poseidon/hash-poseidon.js";
+import { hashLeaf, hashNode, hashLeafWithRawValue } from "../../utils/poseidon/hash-poseidon.js";
 import { generateKeyPair, signMessage } from "../../utils/poseidon/sign-posedion.js";
 import { addSalt } from "../../utils/salt.js";
 import { buildPoseidonMerkleTree } from "../../utils/poseidon/merkle-poseidon.js";
@@ -62,17 +62,18 @@ export async function issueCredential(options = {}) {
     const outputPath_holderKeyPair = baseDir 
         ? path.join(baseDir, "holder/holderKeyPair.json") 
         : path.resolve(__dirname, "../../demo/poseidon/output/holder/holderKeyPair.json");
-    const issuerKeyPath = baseDir
-        ? path.join(baseDir, "../setup/keys/issuerKey.json")
-        : path.resolve(__dirname, "../../demo/poseidon/setup/keys/issuerKey.json");
+
+    const issuerKeyPath = options.keyPath ?? path.resolve(__dirname, "../../demo/poseidon/setup/keys/issuerKey.json");
 
     const raw_credential = fs.readFileSync(credentialPath, "utf-8");
     const credential = JSON.parse(raw_credential);
 
     // 保持者鍵ペアを生成
     const { publicKey: publicKey_holder, privateKey: privateKey_holder } = await generateKeyPair();
-    // データに保持者公開鍵を埋め込む
-    credential.credentialSubject.publicKey = publicKey_holder;
+    // Poseidon(Ax, Ay) を計算
+    const poseidon_value = await hashNode(publicKey_holder.Ax, publicKey_holder.Ay);
+    // データに保持者公開鍵情報を埋め込む
+    credential.credentialSubject.publicKey = poseidon_value;
 
     // salt をデータに加える
     const addSaltCredential = addSalt(credential);
@@ -84,7 +85,7 @@ export async function issueCredential(options = {}) {
             key,
             value,
             salt,
-            leafHash: await hashLeaf(key, typeof value === "object" ? JSON.stringify(value) : value, salt)
+            leafHash: (key === "publicKey") ? await hashLeafWithRawValue(key, value, salt) : await hashLeaf(key, value, salt)
         }))
     );
 
@@ -94,7 +95,7 @@ export async function issueCredential(options = {}) {
             {
                 value,
                 salt,
-                poseidonHash: await hashLeaf(key, typeof value === "object" ? JSON.stringify(value) : value, salt)
+                poseidonHash: (key === "publicKey") ? await hashLeafWithRawValue(key, value, salt) : await hashLeaf(key, value, salt)
             }
         ])
     );

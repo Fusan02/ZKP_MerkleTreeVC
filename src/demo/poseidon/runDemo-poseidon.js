@@ -67,6 +67,7 @@ if (values.role === "issuer") {
     await issueCredential({ 
         credential: values.credential,
         outputDir: values.outputDir,
+        keyPath: values.keyPath,
     });
 
 } else if (values.role === "holder") {
@@ -83,6 +84,7 @@ if (values.role === "issuer") {
     await verifyPresentation({
         presentation: values.presentation,
         outputDir: values.outputDir, 
+        verificationKeyPath: values.verificationKeyPath,
     });
     process.exit(0);
 }

@@ -1,9 +1,8 @@
 // MerkleRoot署名の検証を行う回路. EdDSA Poseidon署名方式を使用.
 
-// circuits/merkleProof-poseidon.circom
+// circuits/issuerSignature-poseidon.circom
 pragma circom 2.0.0;
 
-include "../node_modules/circomlib/circuits/poseidon.circom";
 include "../node_modules/circomlib/circuits/eddsaposeidon.circom";
 
 template IssuerSignature() {

@@ -31,10 +31,13 @@ export async function verifyPresentation(options = {}) {
     const outputPath = baseDir
         ? path.join(baseDir, "verifier/verify-result.json")
         : path.resolve(__dirname, "../../demo/poseidon/output/verifier/verify-result.json");
-    const verificationKeyPath = path.resolve(__dirname, "../../../setup/keys/poseidon/verification_key.json")
+    const verificationKeyPath = options.verificationKeyPath ?? path.resolve(__dirname, "../../../setup/keys/verification_key.json");
 
     const raw = fs.readFileSync(presentationPath, "utf-8");
     const presentation = JSON.parse(raw);
+
+    const vKeyRaw = fs.readFileSync(verificationKeyPath, "utf-8");
+    const vKey = JSON.parse(vKeyRaw);
 
     // publicInput を公開値のみの配列に変換
     const publicInputArray = Object.values(presentation.publicInput);
@@ -53,7 +56,7 @@ export async function verifyPresentation(options = {}) {
     const zkValid = await verifyZKProof(
         presentation.proof,
         publicInputArray,
-        verificationKeyPath
+        vKey
     );
 
     // 署名値検証は回路に含めたため不要（署名値の秘匿）

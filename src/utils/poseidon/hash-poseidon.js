@@ -43,6 +43,26 @@ export async function hashLeaf(key, value, salt) {
 }
 
 /**
+ * value が BabyJubJub 座標などの生の数値文字列の場合のリーフハッシュ計算.
+ * key と salt は通常通り convert() でエンコードし、value だけ BigInt() で数値として扱う.
+ *
+ * @param {string} key - 属性名
+ * @param {string} rawValue - 数値文字列（例: Ax, Ay の座標値）
+ * @param {string} salt - ソルト値
+ * @returns {string} 葉ノードの poseidon ハッシュ値
+ */
+export async function hashLeafWithRawValue(key, rawValue, salt) {
+    const poseidon = await getPoseidon();
+
+    const inputs = [
+        BigInt("0x" + Buffer.from(key).toString("hex")),
+        BigInt(rawValue),
+        BigInt("0x" + Buffer.from(salt).toString("hex"))
+    ];
+    return poseidon.F.toString(poseidon(inputs));
+}
+
+/**
  * 左右2つのノードのハッシュ値を結合し、1つ上の階層のPoseidonハッシュ値を計算する関数.
  * 
  * @param {string} left - 左の子ノードのハッシュ値
